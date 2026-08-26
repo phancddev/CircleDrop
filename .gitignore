@@ -1,0 +1,64 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+.pnp.cjs
+.yarn/
+.pnpm-store/
+
+# Build / pack output
+.output/
+.wxt/
+dist/
+build/
+circledrop-chrome/
+.circledrop-chrome.tmp/
+*.zip
+*.crx
+*.xpi
+*.pem
+
+# Test artifacts
+coverage/
+playwright-report/
+playwright/.cache/
+test-results/
+blob-report/
+*.lcov
+
+# Caches and generated files
+.cache/
+.eslintcache
+.prettiercache
+*.tsbuildinfo
+*.bak
+*.orig
+*.tmp
+
+# Logs (local MCP / debug / npm)
+logs/
+*.log
+*.log.gz
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local env and secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Cursor / agent leftovers
+.cursor/
+.playwright-mcp/
