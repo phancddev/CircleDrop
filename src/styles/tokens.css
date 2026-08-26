@@ -1,0 +1,109 @@
+/* CircleDrop design tokens — shadcn-inspired zinc palette for Shadow DOM. */
+
+:host {
+  --cd-font-stack: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --cd-radius-surface: 12px;
+  --cd-radius-control: 8px;
+  --cd-radius-chip: 999px;
+
+  --cd-z-launcher: 2147483000;
+  --cd-z-panel: 2147483001;
+  --cd-z-overlay: 2147483002;
+
+  --cd-spacing-1: 4px;
+  --cd-spacing-2: 8px;
+  --cd-spacing-3: 12px;
+  --cd-spacing-4: 16px;
+  --cd-spacing-5: 24px;
+  --cd-spacing-6: 32px;
+
+  --cd-font-size-sm: 12px;
+  --cd-font-size-md: 13px;
+  --cd-font-size-lg: 14px;
+  --cd-font-size-xl: 16px;
+  --cd-font-size-display: 24px;
+
+  --cd-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --cd-shadow-strong: 0 16px 40px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08);
+
+  --cd-motion-fast: 160ms cubic-bezier(0.2, 0, 0.2, 1);
+  --cd-motion-base: 220ms cubic-bezier(0.2, 0, 0.2, 1);
+
+  --cd-focus-ring: 0 0 0 2px var(--cd-surface), 0 0 0 4px var(--cd-ring);
+}
+
+:host,
+:host([data-theme="light"]) {
+  --cd-surface: #ffffff;
+  --cd-surface-2: #fafafa;
+  --cd-surface-3: #f4f4f5;
+  --cd-text-strong: #09090b;
+  --cd-text: #18181b;
+  --cd-text-muted: #71717a;
+  --cd-text-subtle: #a1a1aa;
+  --cd-border: #e4e4e7;
+  --cd-border-strong: #d4d4d8;
+  --cd-accent: #18181b;
+  --cd-accent-hover: #27272a;
+  --cd-accent-fg: #fafafa;
+  --cd-accent-soft: #f4f4f5;
+  --cd-ring: #18181b;
+  --cd-success: #15803d;
+  --cd-warning: #b45309;
+  --cd-danger: #dc2626;
+  --cd-danger-fg: #fafafa;
+  --cd-overlay: rgba(24, 24, 27, 0.48);
+}
+
+@media (prefers-color-scheme: dark) {
+  :host([data-theme="system"]) {
+    --cd-surface: #09090b;
+    --cd-surface-2: #18181b;
+    --cd-surface-3: #27272a;
+    --cd-text-strong: #fafafa;
+    --cd-text: #f4f4f5;
+    --cd-text-muted: #a1a1aa;
+    --cd-text-subtle: #71717a;
+    --cd-border: #27272a;
+    --cd-border-strong: #3f3f46;
+    --cd-accent: #fafafa;
+    --cd-accent-hover: #e4e4e7;
+    --cd-accent-fg: #18181b;
+    --cd-accent-soft: #27272a;
+    --cd-ring: #d4d4d8;
+    --cd-success: #4ade80;
+    --cd-warning: #fbbf24;
+    --cd-danger: #f87171;
+    --cd-danger-fg: #18181b;
+    --cd-overlay: rgba(0, 0, 0, 0.64);
+  }
+}
+
+:host([data-theme="dark"]) {
+  --cd-surface: #09090b;
+  --cd-surface-2: #18181b;
+  --cd-surface-3: #27272a;
+  --cd-text-strong: #fafafa;
+  --cd-text: #f4f4f5;
+  --cd-text-muted: #a1a1aa;
+  --cd-text-subtle: #71717a;
+  --cd-border: #27272a;
+  --cd-border-strong: #3f3f46;
+  --cd-accent: #fafafa;
+  --cd-accent-hover: #e4e4e7;
+  --cd-accent-fg: #18181b;
+  --cd-accent-soft: #27272a;
+  --cd-ring: #d4d4d8;
+  --cd-success: #4ade80;
+  --cd-warning: #fbbf24;
+  --cd-danger: #f87171;
+  --cd-danger-fg: #18181b;
+  --cd-overlay: rgba(0, 0, 0, 0.64);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host {
+    --cd-motion-fast: 0ms linear;
+    --cd-motion-base: 0ms linear;
+  }
+}
