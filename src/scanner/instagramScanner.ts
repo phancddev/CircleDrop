@@ -18,7 +18,7 @@ import { diagnosticLog } from "@diagnostics/logger";
 const FRESHNESS_WINDOW_MS = 5 * 60 * 1000;
 
 export interface ScanProgressEvent {
-  phase: "start" | "relation-start" | "relation-progress" | "relation-end" | "fallback" | "end";
+  phase: "start" | "relation-start" | "relation-progress" | "relation-end" | "fallback" | "retry" | "end";
   relation?: "followers" | "following";
   followersCount?: number;
   followingCount?: number;
@@ -26,6 +26,7 @@ export interface ScanProgressEvent {
   message?: string;
   transport?: "instagram-web-api" | "internal-graphql" | "instagram-dom";
   iteration?: number;
+  retryAttempt?: number;
 }
 
 export interface InstagramScannerConfig {
@@ -133,7 +134,7 @@ export class InstagramScanner {
         ...this.config.router,
         onProgress: (state) =>
           this.config.onProgress?.({
-            phase: "relation-progress",
+            phase: state.retryAttempt ? "retry" : "relation-progress",
             relation,
             elapsedMs: Date.now() - sessionStart,
             ...(relation === "followers"
@@ -141,6 +142,8 @@ export class InstagramScanner {
               : { followingCount: state.count }),
             transport: state.transport,
             ...(state.iteration !== undefined ? { iteration: state.iteration } : {}),
+            ...(state.retryAttempt !== undefined ? { retryAttempt: state.retryAttempt } : {}),
+            ...(state.message ? { message: state.message } : {}),
           }),
         onFallback: ({ relation, reason }) =>
           this.config.onProgress?.({

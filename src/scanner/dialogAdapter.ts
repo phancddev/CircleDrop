@@ -28,7 +28,10 @@ const DIALOG_OBSERVER_TIMEOUT_MS = 10 * 60 * 1000; // 10 min hard cap
 const MAX_SCROLL_ITERATIONS = 2_500;
 const SCROLL_DELAY_MIN_MS = 350;
 const SCROLL_DELAY_MAX_MS = 700;
-const NO_GROWTH_LIMIT = 3;
+const NO_GROWTH_LIMIT = 8;
+const END_CONFIRM_LIMIT = 4;
+const STALL_RECOVERY_MIN_MS = 900;
+const STALL_RECOVERY_MAX_MS = 1400;
 
 const CHALLENGE_INDICATORS = [
   "Try again later",
@@ -226,26 +229,48 @@ export async function driveDomScan(args: {
         break;
       }
 
-      if (dialog.isAtEnd()) {
+      const scrollHeight = dialog.scrollContainer.scrollHeight;
+      const grew = scrollHeight !== lastScrollHeight || dedupe.size !== membersBeforeRead;
+      const atEnd = dialog.isAtEnd();
+      if (grew) {
+        noGrowthIterations = 0;
+        lastScrollHeight = scrollHeight;
+      } else {
+        noGrowthIterations += 1;
+      }
+
+      // Virtualized lists can look finished after one viewport. Confirm
+      // end-of-list with extra waits so remaining users are not skipped.
+      if (atEnd && !grew && noGrowthIterations >= END_CONFIRM_LIMIT) {
         endedNaturally = true;
         stopReason = "end-of-list";
         break;
       }
 
-      const scrollHeight = dialog.scrollContainer.scrollHeight;
-      if (scrollHeight === lastScrollHeight && dedupe.size === membersBeforeRead) {
-        noGrowthIterations += 1;
-        if (noGrowthIterations >= NO_GROWTH_LIMIT) {
+      if (!grew && noGrowthIterations >= NO_GROWTH_LIMIT) {
+        dialog.scrollContainer.scrollTop = dialog.scrollContainer.scrollHeight;
+        await randomDelay(STALL_RECOVERY_MIN_MS, STALL_RECOVERY_MAX_MS, signal);
+        const sizeBeforeRecovery = dedupe.size;
+        collectVisibleProfiles();
+        if (dedupe.size > sizeBeforeRecovery) {
+          noGrowthIterations = 0;
+          lastScrollHeight = dialog.scrollContainer.scrollHeight;
+        } else if (dialog.isAtEnd()) {
+          endedNaturally = true;
+          stopReason = "end-of-list";
+          break;
+        } else {
           stopReason = "no-growth";
           break;
         }
-      } else {
-        noGrowthIterations = 0;
-        lastScrollHeight = scrollHeight;
       }
 
       const stepPx = Math.max(80, dialog.scrollContainer.clientHeight * 0.8);
-      dialog.scrollContainer.scrollBy({ top: stepPx });
+      if (atEnd || noGrowthIterations > 0) {
+        dialog.scrollContainer.scrollTop = dialog.scrollContainer.scrollHeight;
+      } else {
+        dialog.scrollContainer.scrollBy({ top: stepPx });
+      }
       iteration += 1;
       onProgress?.({ count: dedupe.size, elapsedMs: Date.now() - start, iteration });
       await randomDelay(SCROLL_DELAY_MIN_MS, SCROLL_DELAY_MAX_MS, signal);

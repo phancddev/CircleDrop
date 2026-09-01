@@ -1,5 +1,6 @@
-import type { ActiveInstagramAccount, Relation, ScannerAdapter, Transport } from "@domain/types";
+import type { ActiveInstagramAccount, ListPage, Relation, ScannerAdapter, Transport } from "@domain/types";
 import { ScannerError, isFallbackEligible } from "./scannerErrors";
+import * as pageRetry from "./pageRetry";
 import type { InstagramInternalGraphqlAdapter } from "./graphqlAdapter";
 import type { InstagramWebApiAdapter } from "./webApiAdapter";
 import { driveDomScan, type DomAdapterOptions, type InstagramDomDialogAdapter } from "./dialogAdapter";
@@ -11,7 +12,14 @@ export interface RouterOptions {
   graphql: InstagramInternalGraphqlAdapter;
   domFactory: (relation: Relation) => InstagramDomDialogAdapter;
   onFallback?: (info: { relation: Relation; reason: string }) => void;
-  onProgress?: (state: { relation: Relation; count: number; transport: Transport; iteration?: number }) => void;
+  onProgress?: (state: {
+    relation: Relation;
+    count: number;
+    transport: Transport;
+    iteration?: number;
+    retryAttempt?: number;
+    message?: string;
+  }) => void;
   preferGraphql?: boolean;
   allowDomFallback?: boolean;
 }
@@ -157,12 +165,18 @@ async function readAllPagesViaDom(
   };
 }
 
-async function paginate(
+export async function paginate(
   adapter: ScannerAdapter,
   relation: Relation,
   account: ActiveInstagramAccount,
   signal: AbortSignal,
-  onProgress?: (s: { relation: Relation; count: number; transport: Transport }) => void,
+  onProgress?: (s: {
+    relation: Relation;
+    count: number;
+    transport: Transport;
+    retryAttempt?: number;
+    message?: string;
+  }) => void,
 ): Promise<{ members: { username: string; fullName?: string; profilePictureUrl?: string; id?: string }[] }> {
   const dedupe = new Map<string, { username: string; fullName?: string; profilePictureUrl?: string; id?: string }>();
   let cursor: string | undefined;
@@ -172,8 +186,34 @@ async function paginate(
     if (signal.aborted) {
       throw new ScannerError("aborted", "Scan cancelled", { retryable: false });
     }
-    const page = await adapter.readPage({ account, relation, cursor, signal });
-    validatePageRelation(page, relation);
+    const page = await pageRetry.withPageRetries({
+      signal,
+      run: async (): Promise<ListPage> => {
+        const next = await adapter.readPage({ account, relation, cursor, signal });
+        validatePageRelation(next, relation);
+        if (next.nodes.length === 0 && next.hasNextPage) {
+          throw pageRetry.emptyPageWithCursorError();
+        }
+        return next;
+      },
+      onRetry: ({ attempt, remaining, delayMs, error }) => {
+        diagnosticLog("warn", "transport.page_retry", {
+          relation,
+          transport: adapter.transport,
+          attempt,
+          remaining,
+          delayMs,
+          errorCode: error instanceof ScannerError ? error.code : "unknown",
+        });
+        onProgress?.({
+          relation,
+          count: dedupe.size,
+          transport: adapter.transport,
+          retryAttempt: attempt,
+          message: `Retrying a failed page (${attempt}/${pageRetry.PAGE_FETCH_ATTEMPTS}) so users are not skipped…`,
+        });
+      },
+    });
     for (const node of page.nodes) {
       const key = node.id ?? node.username.toLowerCase();
       if (!dedupe.has(key)) {

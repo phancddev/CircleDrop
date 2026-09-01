@@ -137,7 +137,7 @@ export class InstagramInternalGraphqlAdapter {
     if (response.status === 429) {
       diagnosticLog("warn", "graphql.rate_limited", { relation, status: response.status });
       throw new ScannerError("graphql-rate-limit", "Instagram rate limit (HTTP 429).", {
-        retryable: false,
+        retryable: true,
       });
     }
     if (!response.ok) {

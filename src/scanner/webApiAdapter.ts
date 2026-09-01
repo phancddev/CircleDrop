@@ -76,7 +76,7 @@ export class InstagramWebApiAdapter {
     }
     if (response.status === 429) {
       throw new ScannerError("web-api-rate-limit", "Instagram rate limit (HTTP 429).", {
-        retryable: false,
+        retryable: true,
       });
     }
     if (!response.ok) {

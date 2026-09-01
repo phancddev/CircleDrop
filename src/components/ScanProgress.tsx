@@ -54,15 +54,26 @@ export function ScanProgress(props: ScanProgressProps) {
   if (!isScanning) return null;
   const elapsedMs = startedAt ? Date.now() - startedAt : 0;
   const fallbackMessage = events.find((e) => e.phase === "fallback")?.message;
+  const retryMessage = events
+    .slice()
+    .reverse()
+    .find((e) => e.phase === "retry")?.message;
   const currentTransport = events
     .slice()
     .reverse()
-    .find((e) => e.phase === "relation-progress" || e.phase === "relation-end")?.transport;
+    .find((e) => e.phase === "relation-progress" || e.phase === "relation-end" || e.phase === "retry")
+    ?.transport;
+  const title =
+    phase === "following"
+      ? "Scanning following…"
+      : phase === "comparing"
+        ? "Comparing…"
+        : "Scanning followers…";
 
   return (
     <section className="cd-card cd-progress" aria-live="polite">
       <div className="cd-progress__row">
-        <strong style={{ color: "var(--cd-text-strong)" }}>Scanning followers…</strong>
+        <strong style={{ color: "var(--cd-text-strong)" }}>{title}</strong>
         <span>
           {phase === "followers"
             ? `Followers · ${followersCount}`
@@ -85,6 +96,7 @@ export function ScanProgress(props: ScanProgressProps) {
         <span>{currentTransport ? `via ${transportLabel(currentTransport)}` : "Preparing"}</span>
         <span>{formatElapsed(elapsedMs)}</span>
       </div>
+      {retryMessage ? <div className="cd-banner cd-banner--warn">{retryMessage}</div> : null}
       {fallbackMessage ? <div className="cd-banner cd-banner--warn">{fallbackMessage}</div> : null}
       <button type="button" className="cd-button cd-button--outline" onClick={onCancel}>
         Cancel

@@ -59,6 +59,7 @@ export function isFallbackEligible(err: unknown): boolean {
     case "dom-selector-stale":
     case "dom-challenge-detected":
     case "dom-rate-limit":
+    case "incomplete-scan":
       return true;
     case "not-logged-in":
     case "wrong-profile":
