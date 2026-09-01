@@ -22,6 +22,8 @@ Tabs:
 
 A scan is **complete** only when both followers and following finish inside a five-minute window. Incomplete scans are not used as a compare baseline unless you opt in to keep partial snapshots in Settings.
 
+If a page request fails mid-scan (network, HTTP 5xx, rate limit, or an empty page that still has a next cursor), CircleDrop retries that **same page** instead of skipping ahead. Skipping would undercount and make later diffs wrong. After several retries it fails the scan so you can Retry; it does not save a short list as complete.
+
 The latest complete scan is the cache shown on **Scan** (counts + timestamp).
 
 ## Compare with the previous scan
@@ -30,17 +32,19 @@ The second complete scan is compared with the previous complete scan for the sam
 
 **Unfollowed you** = usernames in the old follower list that are missing from the new follower list.
 
-That list does **not** include people you follow who never followed you back. Those accounts belong on **Not following back** (`current following − current followers`), which is a snapshot of one-way follows, not an unfollow event.
+**You unfollowed** = usernames in the old following list that are missing from the new following list.
+
+Those lists do **not** include people you follow who never followed you back. Those accounts belong on **Not following back** (`current following − current followers`), which is a snapshot of one-way follows, not an unfollow event.
 
 If someone unfollowed you and you still follow them, they appear in **Unfollowed you** (they left the follower list) and can also appear in **Not following back**.
 
 ## Compare with a CSV or Excel file
 
-Use this when you already have an older follower export and want to know who is gone, with or without a previous CircleDrop scan.
+Use this when you already have an older export and want to know who is gone, with or without a previous CircleDrop scan. There are two dropzones: followers and following.
 
 1. Open **Scan**.
-2. Drop or choose a file under **Compare a saved CSV or Excel**.
-3. If a snapshot is already saved, CircleDrop compares immediately: **file vs current cache**.
+2. Drop or choose a file under **Compare a followers CSV or Excel** or **Compare a following CSV or Excel**.
+3. If a snapshot is already saved, CircleDrop compares immediately: **file vs current cache** for that list.
 4. If there is no cache yet, CircleDrop keeps the file and compares after the next complete scan: **file vs new scan**.
 
 Accepted formats:
@@ -53,19 +57,23 @@ Old binary `.xls` is not supported. Save as `.xlsx` or CSV.
 
 How usernames are read:
 
-- CircleDrop snapshot CSV (`username,profile_url,relation,full_name`) — only `followers` rows. `following` rows are ignored.
-- Followers-only CSV from **Export followers CSV** (`username,profile_url`) — every row.
+- CircleDrop snapshot CSV (`username,profile_url,relation,full_name`) — only rows for the dropzone you used (`followers` or `following`).
+- Followers-only CSV from **Export followers CSV** (`username,profile_url`) — every row, as old followers.
+- Following-only CSV from **Export following CSV** (`username,profile_url`) — every row, as old following.
 - A `username` / `handle` / `profile_url` column, or a headerless column of `@user` values.
 
-The file is treated as the **old follower list**. Current followers come from the saved snapshot (or the scan that just finished). Following lists are left empty, so file compare never fills **Not following back**.
+A followers file compare treats the file as the **old follower list**. Following lists are left empty, so it never fills **Not following back**.
 
-If the file has no `relation` column and is actually a **following** list, CircleDrop will still treat it as old followers and the unfollow result will be wrong. Prefer **Export followers CSV** or a CircleDrop snapshot CSV.
+A following file compare treats the file as the **old following list**. Follower lists are left empty, so it never fills **Unfollowed you**. Results are **You unfollowed** and **New following**.
+
+Use the matching dropzone. A headerless following list dropped on the followers compare is treated as old followers and will be wrong.
 
 A later **Scan again** compares cache vs the new scan, not vs the last uploaded file. Upload the file again to re-run a file compare.
 
 ## Export
 
 - **Export followers CSV** on Scan — re-importable follower list.
+- **Export following CSV** on Scan — re-importable following list.
 - History snapshot export — full snapshot (followers + following).
 - CSV on a result tab — the visible category.
 

@@ -9,8 +9,8 @@ No password. No backend. No upload. Read-only.
 - Scans the Instagram account you are already signed into.
 - Saves the full follower (and following) list in this browser’s IndexedDB.
 - On the next scan, compares against that cache and lists who left your follower list.
-- Lets you upload an older CSV or Excel follower list and compare it with the saved snapshot.
-- Exports a followers CSV you can re-import later.
+- Lets you upload an older CSV or Excel follower or following list and compare it with the saved snapshot.
+- Exports followers CSV and following CSV you can re-import later.
 
 It never follows, unfollows, likes, or otherwise writes to Instagram. Cookies and tokens are never stored or sent to a CircleDrop server — there is no CircleDrop server.
 
@@ -39,7 +39,7 @@ Full walkthrough: [docs/usage.md](docs/usage.md).
 1. Open Instagram while signed in, then click the CircleDrop launcher.
 2. On **Scan**, run **Scan followers**. The first complete scan is the baseline (cache).
 3. Scan again later. **Unfollowed** is `previous followers − current followers`.
-4. Optional: **Export followers CSV**, then later **Compare a saved CSV or Excel** to diff an older file against the current cache.
+4. Optional: **Export followers CSV** / **Export following CSV**, then later compare that file against the current cache.
 
 ### Unfollowed vs not following back
 
@@ -48,11 +48,12 @@ These are different lists. Do not mix them.
 | Result | Formula | Meaning |
 | --- | --- | --- |
 | **Unfollowed you** | old followers − current followers | Were in your follower list last time; missing now |
+| **You unfollowed** | old following − current following | Were in your following list last time; missing now |
 | **Not following back** | current following − current followers | You follow them; they do not follow you. Snapshot only, not an event |
 
 Someone you follow who never followed you (a celebrity, for example) is **not** unfollowed.
 
-CSV/Excel compare only diffs follower lists. It does not compute “not following back”.
+CSV/Excel compare diffs the list you chose (followers or following). It does not mix those lists into **Unfollowed you**.
 
 ## Permissions
 
