@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildDiffCsv,
   buildFollowersCsv,
+  buildFollowingCsv,
   buildSnapshotCsv,
   DEFAULT_DIFF_COLUMNS,
 } from "@/storage/csvExport";
@@ -92,6 +93,28 @@ describe("csvExport", () => {
     expect(csv.split("\r\n")).toEqual([
       "username,profile_url",
       "alice,https://www.instagram.com/alice/",
+      "",
+    ]);
+  });
+
+  it("buildFollowingCsv emits a re-importable following list", () => {
+    const csv = buildFollowingCsv([
+      {
+        snapshotId: "s",
+        relation: "followers",
+        username: "alice",
+        profileUrl: profileUrlFor("alice"),
+      },
+      {
+        snapshotId: "s",
+        relation: "following",
+        username: "bob",
+        profileUrl: profileUrlFor("bob"),
+      },
+    ]);
+    expect(csv.split("\r\n")).toEqual([
+      "username,profile_url",
+      "bob,https://www.instagram.com/bob/",
       "",
     ]);
   });

@@ -13,6 +13,7 @@ describe("scannerErrors", () => {
       ["dom-selector-stale", true],
       ["dom-challenge-detected", true],
       ["dom-rate-limit", true],
+      ["incomplete-scan", true],
       ["not-logged-in", false],
       ["wrong-profile", false],
       ["aborted", false],

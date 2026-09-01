@@ -62,6 +62,6 @@ describe("App", () => {
     await waitFor(() => {
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
-    expect(screen.getByText(/save your follower list/i)).toBeInTheDocument();
+    expect(screen.getByText(/save your lists/i)).toBeInTheDocument();
   });
 });

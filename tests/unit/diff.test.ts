@@ -133,6 +133,20 @@ describe("diffRelations", () => {
     expect(result.noLongerFollowing).toEqual([]);
     expect(result.nonFollowers).toEqual([]);
   });
+
+  it("file compare can treat the upload as old following only", () => {
+    const result = diffRelations(
+      [],
+      ["alice", "bob", "carol"],
+      [],
+      ["bob", "carol", "dana"],
+    );
+    expect(result.noLongerFollowing).toEqual(["alice"]);
+    expect(result.newlyFollowing).toEqual(["dana"]);
+    expect(result.unfollowed).toEqual([]);
+    expect(result.newFollowers).toEqual([]);
+    expect(result.nonFollowers).toEqual(["bob", "carol", "dana"]);
+  });
 });
 
 describe("buildDiff", () => {

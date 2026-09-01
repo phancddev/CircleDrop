@@ -24,4 +24,22 @@ describe("ChangeList unfollow tab", () => {
       screen.getByText(/not people you follow who never followed you back/i),
     ).toBeInTheDocument();
   });
+
+  it("following mode only shows following deltas", () => {
+    render(
+      <ChangeList
+        diff={{
+          ...DIFF,
+          newlyFollowing: ["eve"],
+          noLongerFollowing: ["frank"],
+        }}
+        mode="following"
+      />,
+    );
+    expect(screen.getByText("@frank")).toBeInTheDocument();
+    expect(screen.queryByText("@alice")).not.toBeInTheDocument();
+    expect(screen.queryByText("@celebrity")).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /you unfollowed/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /new following/i })).toBeInTheDocument();
+  });
 });

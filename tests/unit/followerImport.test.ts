@@ -31,6 +31,19 @@ describe("extractFromGrid", () => {
     expect(usernames).toEqual(["alice", "carol"]);
   });
 
+  it("reads following rows when asked for following", () => {
+    const usernames = extractFromGrid(
+      [
+        ["username", "relation"],
+        ["alice", "followers"],
+        ["bob", "following"],
+        ["carol", "followers"],
+      ],
+      "following",
+    );
+    expect(usernames).toEqual(["bob"]);
+  });
+
   it("extracts usernames from profile URLs", () => {
     const usernames = extractFromGrid([
       ["profile_url"],
@@ -70,6 +83,18 @@ describe("parseFollowerImportBytes", () => {
     const result = await parseFollowerImportBytes(encode(csv), "circledrop.csv");
     expect(result.format).toBe("csv");
     expect(result.usernames).toEqual(["alice", "carol"]);
+  });
+
+  it("imports CircleDrop snapshot CSV following only", async () => {
+    const csv = [
+      "username,profile_url,relation,full_name",
+      "alice,https://www.instagram.com/alice/,followers,",
+      "bob,https://www.instagram.com/bob/,following,Bob",
+      "carol,https://www.instagram.com/carol/,followers,",
+      "",
+    ].join("\r\n");
+    const result = await parseFollowerImportBytes(encode(csv), "circledrop.csv", "following");
+    expect(result.usernames).toEqual(["bob"]);
   });
 
   it("imports an HTML table exported as Excel", async () => {
