@@ -53,9 +53,18 @@ export function buildSnapshotCsv(members: SnapshotMember[]): string {
 
 /** Followers-only CSV that can be re-imported for a later compare. */
 export function buildFollowersCsv(members: SnapshotMember[]): string {
+  return buildRelationCsv(members, "followers");
+}
+
+/** Following-only CSV that can be re-imported for a later compare. */
+export function buildFollowingCsv(members: SnapshotMember[]): string {
+  return buildRelationCsv(members, "following");
+}
+
+function buildRelationCsv(members: SnapshotMember[], relation: "followers" | "following"): string {
   const rows: string[] = [joinRow(["username", "profile_url"])];
   for (const m of members) {
-    if (m.relation !== "followers") continue;
+    if (m.relation !== relation) continue;
     rows.push(joinRow([m.username, m.profileUrl]));
   }
   return rows.join("\r\n") + "\r\n";

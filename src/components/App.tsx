@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AppSettings, ScanDiff, Snapshot } from "@domain/types";
+import type { AppSettings, Relation, ScanDiff, Snapshot } from "@domain/types";
 import { saveSettings, DEFAULT_SETTINGS, resetSettings } from "@storage/settingsRepository";
 import {
   commitSnapshot,
@@ -36,7 +36,7 @@ import { History } from "./History";
 import { Settings } from "./Settings";
 import { EmptyState } from "./EmptyState";
 import { FileCompareControl } from "./FileCompareControl";
-import { buildFollowersCsv, buildSnapshotCsv } from "@storage/csvExport";
+import { buildFollowersCsv, buildFollowingCsv, buildSnapshotCsv } from "@storage/csvExport";
 import { FollowerImportError, parseFollowerImportFile } from "@storage/followerImport";
 import { formatDateTime } from "@domain/labels";
 import { IconAlert } from "./icons";
@@ -50,11 +50,13 @@ interface PendingImport {
   label: string;
   usernames: string[];
   importedAt: number;
+  relation: Relation;
 }
 
 interface DiffSource {
   kind: "snapshot" | "file";
   label: string;
+  relation?: Relation;
 }
 
 export interface AppProps {
@@ -373,18 +375,20 @@ export function App({ initialSettings = DEFAULT_SETTINGS }: AppProps) {
           notify: true,
         });
       } else if (pendingImport) {
+        const followingCompare = pendingImport.relation === "following";
         nextDiff = await applyFollowerDiff({
           source: {
             kind: "file",
             label: `Compared with ${pendingImport.label}`,
+            relation: pendingImport.relation,
           },
           baselineId: `imported:${pendingImport.label}`,
           baselineCreatedAt: pendingImport.importedAt,
           current: snapshot,
-          baselineFollowers: pendingImport.usernames,
-          baselineFollowing: [],
-          currentFollowers,
-          currentFollowing: [],
+          baselineFollowers: followingCompare ? [] : pendingImport.usernames,
+          baselineFollowing: followingCompare ? pendingImport.usernames : [],
+          currentFollowers: followingCompare ? [] : currentFollowers,
+          currentFollowing: followingCompare ? currentFollowing : [],
           notify: true,
         });
       } else {
@@ -525,16 +529,25 @@ export function App({ initialSettings = DEFAULT_SETTINGS }: AppProps) {
     downloadCsv(csv, `circledrop_followers_${currentSnapshot.username}_${date}.csv`);
   }, [currentSnapshot]);
 
+  const handleExportFollowing = useCallback(async () => {
+    if (!currentSnapshot) return;
+    const following = await getMembersFor(currentSnapshot.id, "following");
+    const csv = buildFollowingCsv(following);
+    const date = formatDateTime(currentSnapshot.createdAt).replace(/[: ]/g, "-");
+    downloadCsv(csv, `circledrop_following_${currentSnapshot.username}_${date}.csv`);
+  }, [currentSnapshot]);
+
   const handleImportFile = useCallback(
-    async (file: File) => {
+    async (file: File, relation: Relation = "followers") => {
       setImportError(null);
       setImportBusy(true);
       try {
-        const parsed = await parseFollowerImportFile(file);
+        const parsed = await parseFollowerImportFile(file, relation);
         const nextImport: PendingImport = {
           label: parsed.label,
           usernames: parsed.usernames,
           importedAt: Date.now(),
+          relation,
         };
         setPendingImport(nextImport);
         savePendingImport(nextImport);
@@ -542,16 +555,18 @@ export function App({ initialSettings = DEFAULT_SETTINGS }: AppProps) {
           setScreen("overview");
           return;
         }
-        const currentFollowers = await getMembersFor(currentSnapshot.id, "followers");
+        const currentMembers = await getMembersFor(currentSnapshot.id, relation);
+        const usernames = currentMembers.map((m) => m.username);
+        const followingCompare = relation === "following";
         await applyFollowerDiff({
-          source: { kind: "file", label: `Compared with ${parsed.label}` },
+          source: { kind: "file", label: `Compared with ${parsed.label}`, relation },
           baselineId: `imported:${parsed.label}`,
           baselineCreatedAt: nextImport.importedAt,
           current: currentSnapshot,
-          baselineFollowers: parsed.usernames,
-          baselineFollowing: [],
-          currentFollowers: currentFollowers.map((m) => m.username),
-          currentFollowing: [],
+          baselineFollowers: followingCompare ? [] : parsed.usernames,
+          baselineFollowing: followingCompare ? parsed.usernames : [],
+          currentFollowers: followingCompare ? [] : usernames,
+          currentFollowing: followingCompare ? usernames : [],
           notify: false,
         });
         setScreen("results");
@@ -679,12 +694,14 @@ export function App({ initialSettings = DEFAULT_SETTINGS }: AppProps) {
             importError={importError}
             pendingImportLabel={pendingImport && !lastComplete ? pendingImport.label : null}
             pendingImportCount={pendingImport && !lastComplete ? pendingImport.usernames.length : 0}
+            pendingImportRelation={pendingImport && !lastComplete ? pendingImport.relation : null}
             onScan={startScan}
             onOpenResults={() => setScreen("results")}
-            onImportFile={(file) => {
-              void handleImportFile(file);
+            onImportFile={(file, relation) => {
+              void handleImportFile(file, relation);
             }}
             onExportFollowers={lastComplete ? handleExportFollowers : undefined}
+            onExportFollowing={lastComplete ? handleExportFollowing : undefined}
           />
         ) : null}
 
@@ -693,13 +710,17 @@ export function App({ initialSettings = DEFAULT_SETTINGS }: AppProps) {
             <ChangeList
               diff={diff}
               sourceLabel={diffSource?.label}
-              mode={diffSource?.kind === "file" ? "followers" : "full"}
+              mode={
+                diffSource?.kind === "file"
+                  ? (diffSource.relation === "following" ? "following" : "followers")
+                  : "full"
+              }
             />
           ) : (
             <EmptyState
               icon={<IconAlert size={20} />}
               title="No comparison yet"
-              description="Scan twice to use the saved follower list, or upload an older CSV/Excel to compare now."
+              description="Scan twice to use the saved lists, or upload an older CSV/Excel to compare now."
               action={
                 <div className="cd-stack" style={{ width: "100%" }}>
                   <button
@@ -711,11 +732,20 @@ export function App({ initialSettings = DEFAULT_SETTINGS }: AppProps) {
                     }}
                     disabled={!canScan || isScanning}
                   >
-                    Scan followers
+                    Scan followers & following
                   </button>
                   <FileCompareControl
-                    onFile={(file) => {
-                      void handleImportFile(file);
+                    relation="followers"
+                    onFile={(file, relation) => {
+                      void handleImportFile(file, relation);
+                    }}
+                    disabled={!account}
+                    busy={importBusy}
+                  />
+                  <FileCompareControl
+                    relation="following"
+                    onFile={(file, relation) => {
+                      void handleImportFile(file, relation);
                     }}
                     disabled={!account}
                     busy={importBusy}
@@ -787,7 +817,10 @@ function loadPendingImport(): PendingImport | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as PendingImport;
     if (!parsed?.label || !Array.isArray(parsed.usernames)) return null;
-    return parsed;
+    return {
+      ...parsed,
+      relation: parsed.relation === "following" ? "following" : "followers",
+    };
   } catch {
     return null;
   }

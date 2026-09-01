@@ -1,22 +1,38 @@
 import { useState } from "react";
+import type { Relation } from "@domain/types";
 import { IconUpload } from "./icons";
 
 export interface FileCompareControlProps {
-  onFile: (file: File) => void;
+  relation: Relation;
+  onFile: (file: File, relation: Relation) => void;
   disabled?: boolean;
   busy?: boolean;
 }
 
 const ACCEPT = ".csv,.tsv,.txt,.xlsx,.xlsm,.xls";
 
-export function FileCompareControl({ onFile, disabled, busy }: FileCompareControlProps) {
+const COPY: Record<Relation, { title: string; subtitle: string; busy: string }> = {
+  followers: {
+    title: "Compare a followers CSV or Excel",
+    subtitle: "Upload an older follower list to see who unfollowed you.",
+    busy: "Reading follower file…",
+  },
+  following: {
+    title: "Compare a following CSV or Excel",
+    subtitle: "Upload an older following list to see who you unfollowed.",
+    busy: "Reading following file…",
+  },
+};
+
+export function FileCompareControl({ relation, onFile, disabled, busy }: FileCompareControlProps) {
   const [active, setActive] = useState(false);
   const inactive = disabled || busy;
+  const copy = COPY[relation];
 
   const handleFiles = (files: FileList | null) => {
     const file = files?.[0];
     if (!file || inactive) return;
-    onFile(file);
+    onFile(file, relation);
   };
 
   return (
@@ -40,9 +56,9 @@ export function FileCompareControl({ onFile, disabled, busy }: FileCompareContro
     >
       <strong style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
         <IconUpload size={16} />
-        {busy ? "Reading file…" : "Compare a saved CSV or Excel"}
+        {busy ? copy.busy : copy.title}
       </strong>
-      <span>Upload an older follower list to see who unfollowed.</span>
+      <span>{copy.subtitle}</span>
       <input
         type="file"
         accept={ACCEPT}

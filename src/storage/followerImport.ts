@@ -1,3 +1,4 @@
+import type { Relation } from "@domain/types";
 import { isValidUsername, normalizeUsername, usernameFromProfileUrl } from "@domain/normalize";
 
 export class FollowerImportError extends Error {
@@ -33,6 +34,7 @@ const USERNAME_HEADERS = new Set([
 const URL_HEADERS = new Set(["profile_url", "profile url", "url", "link", "profile_link", "href"]);
 const RELATION_HEADERS = new Set(["relation", "type", "list", "kind"]);
 const FOLLOWER_RELATIONS = new Set(["", "followers", "follower", "followed_by", "followed by"]);
+const FOLLOWING_RELATIONS = new Set(["following", "follows", "follow", "following_list"]);
 const HEADER_NOISE = new Set([
   "name",
   "full",
@@ -66,21 +68,25 @@ const HEADER_NOISE = new Set([
   "description",
 ]);
 
-export async function parseFollowerImportFile(file: File): Promise<FollowerImportResult> {
+export async function parseFollowerImportFile(
+  file: File,
+  relation: Relation = "followers",
+): Promise<FollowerImportResult> {
   const label = file.name || "import";
   const bytes = new Uint8Array(await file.arrayBuffer());
-  return parseFollowerImportBytes(bytes, label);
+  return parseFollowerImportBytes(bytes, label, relation);
 }
 
 export async function parseFollowerImportBytes(
   bytes: Uint8Array,
   label: string,
+  relation: Relation = "followers",
 ): Promise<FollowerImportResult> {
   if (bytes.byteLength === 0) {
     throw new FollowerImportError("That file is empty.");
   }
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
-    const usernames = await parseXlsxUsernames(bytes);
+    const usernames = await parseXlsxUsernames(bytes, relation);
     return finalize(usernames, label, "xlsx");
   }
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf) {
@@ -91,9 +97,9 @@ export async function parseFollowerImportBytes(
   const text = decodeText(bytes);
   const trimmed = text.trimStart();
   if (/<html|<table/i.test(trimmed.slice(0, 512))) {
-    return finalize(extractFromGrid(htmlTableToGrid(text)), label, "html");
+    return finalize(extractFromGrid(htmlTableToGrid(text), relation), label, "html");
   }
-  return finalize(extractFromGrid(parseDelimited(text)), label, "csv");
+  return finalize(extractFromGrid(parseDelimited(text), relation), label, "csv");
 }
 
 function finalize(
@@ -159,7 +165,7 @@ export function parseDelimited(text: string): string[][] {
   return rows;
 }
 
-export function extractFromGrid(grid: string[][]): string[] {
+export function extractFromGrid(grid: string[][], relation: Relation = "followers"): string[] {
   if (grid.length === 0) return [];
   const header = grid[0]!.map((cell) => cell.trim().toLowerCase());
   const usernameCol = findHeaderIndex(header, USERNAME_HEADERS);
@@ -175,7 +181,7 @@ export function extractFromGrid(grid: string[][]): string[] {
 
   if (namedHeader) {
     for (const row of rows) {
-      if (relationCol >= 0 && !isFollowerRelation(row[relationCol] ?? "")) continue;
+      if (relationCol >= 0 && !isMatchingRelation(row[relationCol] ?? "", relation)) continue;
       const fromName = usernameCol >= 0 ? usernameFromCell(row[usernameCol] ?? "") : "";
       const fromUrl = urlCol >= 0 ? usernameFromProfileUrl(row[urlCol] ?? "") : "";
       const username = fromName || fromUrl;
@@ -223,8 +229,10 @@ function findHeaderIndex(header: string[], aliases: Set<string>): number {
   return header.findIndex((cell) => aliases.has(cell));
 }
 
-function isFollowerRelation(value: string): boolean {
-  return FOLLOWER_RELATIONS.has(value.trim().toLowerCase());
+function isMatchingRelation(value: string, relation: Relation): boolean {
+  const normalized = value.trim().toLowerCase();
+  if (relation === "following") return FOLLOWING_RELATIONS.has(normalized);
+  return FOLLOWER_RELATIONS.has(normalized);
 }
 
 function looksLikeProfileUrl(value: string): boolean {
@@ -293,7 +301,7 @@ function htmlTableToGrid(html: string): string[][] {
   return grid;
 }
 
-async function parseXlsxUsernames(bytes: Uint8Array): Promise<string[]> {
+async function parseXlsxUsernames(bytes: Uint8Array, relation: Relation): Promise<string[]> {
   const files = await unzip(bytes);
   const sharedStrings = parseSharedStrings(findXml(files, /xl\/sharedStrings\.xml$/i));
   const sheetNames = [...files.keys()]
@@ -307,7 +315,7 @@ async function parseXlsxUsernames(bytes: Uint8Array): Promise<string[]> {
     const xml = files.get(name);
     if (!xml) continue;
     const grid = sheetToGrid(decodeText(xml), sharedStrings);
-    collected.push(...extractFromGrid(grid));
+    collected.push(...extractFromGrid(grid, relation));
   }
   return collected;
 }
