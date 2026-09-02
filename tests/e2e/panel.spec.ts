@@ -1,4 +1,5 @@
 import { test, expect, chromium, type BrowserContext, type Page } from "@playwright/test";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -12,11 +13,17 @@ import { PROFILE_PAGE_DOM } from "../fixtures/instagram-dom/dialogs";
  */
 async function launchExtension(): Promise<{ context: BrowserContext; page: Page; userDataDir: string }> {
   const extensionPath = path.resolve(".output/chrome-mv3");
+  if (!existsSync(path.join(extensionPath, "manifest.json"))) {
+    throw new Error("Missing .output/chrome-mv3. Run `npm run build` before the e2e test.");
+  }
   const userDataDir = await mkdtemp(path.join(os.tmpdir(), "circledrop-e2e-"));
   const context = await chromium.launchPersistentContext(userDataDir, {
+    // channel "chromium" is Chrome for Testing: its new headless mode is the
+    // only headless that loads MV3 extensions. The bundled headless shell
+    // silently drops --load-extension.
+    channel: "chromium",
     headless: Boolean(process.env.CI),
     args: [
-      ...(process.env.CI ? ["--headless=new"] : []),
       `--disable-extensions-except=${extensionPath}`,
       `--load-extension=${extensionPath}`,
     ],

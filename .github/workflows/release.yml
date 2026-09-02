@@ -67,6 +67,10 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Build extension for e2e
+        run: npm run build
+
+
       - name: End-to-end tests
         run: npm run test:e2e
 
